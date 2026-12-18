@@ -3,14 +3,19 @@ import numpy as np
 import mujoco
 import mujoco.viewer
 
-model = mujoco.MjModel.from_xml_path("atlas_lite.xml")
+model = mujoco.MjModel.from_xml_path("assets/atlas_lite.xml")
 data = mujoco.MjData(model)
 
 # Simple proportional hold so the robot stands upright while you inspect it
 kp = 0.6
 kd = 0.08
-rf_ids = [mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SENSOR, n)
-          for n in ["rf_l4", "rf_l3", "rf_l2", "rf_l1", "rf_0", "rf_r1", "rf_r2", "rf_r3", "rf_r4"]]
+rf_ids = [
+    mujoco.mj_name2id(model, mujoco.mjtObj.mjOBJ_SENSOR, n)
+    for n in [
+        "rf_l4", "rf_l3", "rf_l2", "rf_l1", "rf_0",
+        "rf_r1", "rf_r2", "rf_r3", "rf_r4",
+    ]
+]
 rf_addrs = [model.sensor_adr[i] for i in rf_ids]
 
 with mujoco.viewer.launch_passive(
@@ -41,3 +46,4 @@ with mujoco.viewer.launch_passive(
         sleep_t = model.opt.timestep - (time.time() - t0)
         if sleep_t > 0:
             time.sleep(sleep_t)
+
