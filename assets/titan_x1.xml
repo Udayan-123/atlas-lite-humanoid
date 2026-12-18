@@ -1,0 +1,209 @@
+<mujoco model="titan_x1_humanoid">
+  <compiler angle="degree" coordinate="local" inertiafromgeom="true"/>
+  <option timestep="0.004" iterations="60" solver="PGS" gravity="0 0 -9.81" integrator="implicitfast"/>
+
+  <visual>
+    <headlight diffuse="0.7 0.72 0.75" ambient="0.25 0.27 0.30" specular="0.3 0.3 0.3"/>
+    <rgba haze="0.06 0.08 0.11 1"/>
+    <global azimuth="132" elevation="-14" offwidth="1280" offheight="720"/>
+    <quality shadowsize="4096"/>
+  </visual>
+
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.08 0.12 0.18" rgb2="0.02 0.03 0.05" width="512" height="512"/>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.09 0.10 0.12" rgb2="0.13 0.15 0.18" width="512" height="512"/>
+    <material name="grid_mat" texture="grid" texrepeat="30 30" texuniform="true" reflectance="0.25" specular="0.4" shininess="0.6"/>
+
+    <!-- Unreal-style PBR-look palette -->
+    <material name="titanium"     rgba="0.62 0.65 0.69 1" specular="0.85" shininess="0.75" reflectance="0.15"/>
+    <material name="carbon_dark"  rgba="0.11 0.12 0.14 1" specular="0.50" shininess="0.45"/>
+    <material name="gunmetal"     rgba="0.26 0.28 0.32 1" specular="0.90" shininess="0.80" reflectance="0.10"/>
+    <material name="accent_gold"  rgba="0.82 0.62 0.22 1" specular="0.95" shininess="0.85"/>
+    <material name="emissive_cyan" rgba="0.00 0.88 1.00 1" emission="0.75" specular="1.0" shininess="1.0"/>
+  </asset>
+
+  <default>
+    <joint armature="0.025" damping="4.5" limited="true"/>
+    <geom friction="1.5 0.2 0.1" density="900" condim="3" margin="0.002"/>
+    <position ctrllimited="true" forcelimited="true" kp="180" kv="18"/>
+  </default>
+
+  <worldbody>
+    <!-- Studio 3-point lighting for Unreal-like rim highlights -->
+    <light pos="2.5 -3.0 5.0" dir="-0.4 0.5 -1" diffuse="1.0 0.98 0.95" specular="0.8 0.8 0.8" directional="true" castshadow="true"/>
+    <light pos="-3.0 2.5 3.0" dir="0.6 -0.5 -0.7" diffuse="0.25 0.45 0.70" directional="false"/>
+    <light pos="0 3.0 2.0" dir="0 -1 -0.4" diffuse="0.35 0.40 0.45" directional="false"/>
+    <geom name="floor" type="plane" size="40 40 0.1" material="grid_mat"/>
+
+    <!-- Obstacle course boxes for LiDAR -->
+    <geom name="obs_1" type="box" pos="2.6 0.75 0.45" size="0.24 0.24 0.45" material="gunmetal"/>
+    <geom name="obs_2" type="box" pos="3.8 -0.85 0.60" size="0.28 0.28 0.60" material="carbon_dark"/>
+
+    <!-- ==================== PELVIS (ROOT) Exact Ground Math z = 0.945 ==================== -->
+    <body name="pelvis" pos="0 0 0.945">
+      <freejoint name="root"/>
+      <geom name="pelvis_chassis" type="box" size="0.095 0.145 0.065" material="carbon_dark" density="1400"/>
+      <geom name="pelvis_plate_f" type="box" pos="0.092 0 0.0" size="0.015 0.115 0.050" material="titanium" density="800"/>
+      <geom name="pelvis_trim"    type="box" pos="0 0 0.055" size="0.100 0.150 0.012" material="accent_gold" density="600"/>
+      <site name="imu_site" pos="0 0 0" size="0.015" rgba="0 1 1 0.8"/>
+
+      <!-- ==================== TORSO / ARMORED CHEST ==================== -->
+      <body name="torso" pos="0 0 0.075">
+        <joint name="waist_yaw"   type="hinge" axis="0 0 1" range="-35 35" damping="6.0"/>
+        <joint name="waist_pitch" type="hinge" axis="0 1 0" range="-25 35" damping="6.0"/>
+
+        <geom name="spine_core"   type="cylinder" pos="0 0 0.08" size="0.058 0.08" material="gunmetal" density="900"/>
+        <geom name="rib_l"        type="capsule" fromto="-0.02 0.09 0.03 -0.02 0.11 0.16" size="0.020" material="titanium" density="500"/>
+        <geom name="rib_r"        type="capsule" fromto="-0.02 -0.09 0.03 -0.02 -0.11 0.16" size="0.020" material="titanium" density="500"/>
+        <geom name="chest_core"   type="box" pos="0.01 0 0.25" size="0.110 0.165 0.135" material="carbon_dark" density="600"/>
+        <geom name="chest_armor"  type="box" pos="0.112 0 0.27" size="0.022 0.145 0.105" material="titanium" density="450"/>
+        <geom name="chest_reactor" type="cylinder" pos="0.136 0 0.28" quat="0.707 0 0.707 0" size="0.032 0.008" material="emissive_cyan" density="150"/>
+        <geom name="shoulder_bar" type="box" pos="0 0 0.37" size="0.085 0.215 0.028" material="gunmetal" density="500"/>
+        <geom name="back_pack"    type="box" pos="-0.115 0 0.26" size="0.035 0.105 0.115" material="gunmetal" density="300"/>
+        <geom name="back_vent"    type="box" pos="-0.152 0 0.26" size="0.006 0.065 0.075" material="emissive_cyan" density="100"/>
+
+        <!-- 9-Ray Forward Chest LiDAR -->
+        <site name="ray_0"  pos="0.14 0 0.21" euler="0 -90 0"   size="0.008" rgba="0 1 1 0.8"/>
+        <site name="ray_l1" pos="0.14 0 0.21" euler="0 -90 15"  size="0.008" rgba="0 1 1 0.4"/>
+        <site name="ray_l2" pos="0.14 0 0.21" euler="0 -90 30"  size="0.008" rgba="0 1 1 0.4"/>
+        <site name="ray_l3" pos="0.14 0 0.21" euler="0 -90 45"  size="0.008" rgba="0 1 1 0.4"/>
+        <site name="ray_l4" pos="0.14 0 0.21" euler="0 -90 60"  size="0.008" rgba="0 1 1 0.4"/>
+        <site name="ray_r1" pos="0.14 0 0.21" euler="0 -90 -15" size="0.008" rgba="0 1 1 0.4"/>
+        <site name="ray_r2" pos="0.14 0 0.21" euler="0 -90 -30" size="0.008" rgba="0 1 1 0.4"/>
+        <site name="ray_r3" pos="0.14 0 0.21" euler="0 -90 -45" size="0.008" rgba="0 1 1 0.4"/>
+        <site name="ray_r4" pos="0.14 0 0.21" euler="0 -90 -60" size="0.008" rgba="0 1 1 0.4"/>
+
+        <!-- HEAD / TACTICAL VISOR -->
+        <body name="head" pos="0 0 0.42">
+          <joint name="neck_yaw" type="hinge" axis="0 0 1" range="-50 50" damping="2.0"/>
+          <geom name="neck_post"   type="cylinder" pos="0 0 0.025" size="0.036 0.035" material="gunmetal" density="400"/>
+          <geom name="helm_core"   type="box" pos="0.01 0 0.11" size="0.088 0.072 0.068" material="carbon_dark" density="300"/>
+          <geom name="helm_shell"  type="box" pos="-0.005 0 0.145" size="0.092 0.078 0.040" material="titanium" density="250"/>
+          <geom name="helm_visor"  type="box" pos="0.095 0 0.112" size="0.012 0.068 0.026" material="emissive_cyan" density="100"/>
+          <geom name="antenna_l"   type="capsule" fromto="-0.02 0.082 0.12 -0.04 0.082 0.21" size="0.007" material="accent_gold" density="100"/>
+        </body>
+
+        <!-- RIGHT ARM -->
+        <body name="r_upper_arm" pos="0 -0.22 0.35">
+          <joint name="r_shoulder_pitch" type="hinge" axis="0 1 0" range="-120 60" damping="3.0"/>
+          <joint name="r_shoulder_roll"  type="hinge" axis="1 0 0" range="-90 15" damping="3.0"/>
+          <geom name="r_pauldron" type="box" pos="0 -0.02 0.02" size="0.058 0.048 0.042" material="titanium" density="350"/>
+          <geom name="r_sh_ball"  type="sphere" size="0.044" material="gunmetal" density="400"/>
+          <geom name="r_bicep"    type="capsule" fromto="0 0 -0.02 0 0 -0.26" size="0.036" material="carbon_dark" density="400"/>
+          <body name="r_forearm" pos="0 0 -0.28">
+            <joint name="r_elbow" type="hinge" axis="0 1 0" range="-125 0" damping="2.5"/>
+            <geom name="r_el_ball" type="sphere" size="0.034" material="gunmetal" density="350"/>
+            <geom name="r_bracer"  type="capsule" fromto="0 0 -0.02 0 0 -0.24" size="0.032" material="titanium" density="350"/>
+            <geom name="r_hand"    type="box" pos="0 0 -0.27" size="0.032 0.026 0.038" material="carbon_dark" density="300"/>
+          </body>
+        </body>
+
+        <!-- LEFT ARM -->
+        <body name="l_upper_arm" pos="0 0.22 0.35">
+          <joint name="l_shoulder_pitch" type="hinge" axis="0 1 0" range="-120 60" damping="3.0"/>
+          <joint name="l_shoulder_roll"  type="hinge" axis="1 0 0" range="-15 90" damping="3.0"/>
+          <geom name="l_pauldron" type="box" pos="0 0.02 0.02" size="0.058 0.048 0.042" material="titanium" density="350"/>
+          <geom name="l_sh_ball"  type="sphere" size="0.044" material="gunmetal" density="400"/>
+          <geom name="l_bicep"    type="capsule" fromto="0 0 -0.02 0 0 -0.26" size="0.036" material="carbon_dark" density="400"/>
+          <body name="l_forearm" pos="0 0 -0.28">
+            <joint name="l_elbow" type="hinge" axis="0 1 0" range="-125 0" damping="2.5"/>
+            <geom name="l_el_ball" type="sphere" size="0.034" material="gunmetal" density="350"/>
+            <geom name="l_bracer"  type="capsule" fromto="0 0 -0.02 0 0 -0.24" size="0.032" material="titanium" density="350"/>
+            <geom name="l_hand"    type="box" pos="0 0 -0.27" size="0.032 0.026 0.038" material="carbon_dark" density="300"/>
+          </body>
+        </body>
+      </body>
+
+      <!-- ==================== RIGHT LEG (EXACT GROUND MATH: 0.945 - 0.06 - 0.415 - 0.415 - 0.030 - 0.025 = 0.000) ==================== -->
+      <body name="r_thigh" pos="0 -0.105 -0.060">
+        <joint name="r_hip_roll"  type="hinge" axis="1 0 0" range="-28 28" damping="5.5"/>
+        <joint name="r_hip_pitch" type="hinge" axis="0 1 0" range="-85 55" damping="5.5"/>
+        <geom name="r_hip_ball"  type="sphere" size="0.054" material="gunmetal" density="1200"/>
+        <geom name="r_thigh_c"   type="capsule" fromto="0 0 -0.03 0 0 -0.38" size="0.050" material="carbon_dark" density="1100"/>
+        <geom name="r_thigh_arm" type="box" pos="0.042 0 -0.19" size="0.020 0.040 0.135" material="titanium" density="900"/>
+        <body name="r_shin" pos="0 0 -0.415">
+          <joint name="r_knee" type="hinge" axis="0 1 0" range="0 125" damping="5.5"/>
+          <geom name="r_knee_ball" type="sphere" size="0.048" material="gunmetal" density="1300"/>
+          <geom name="r_shin_c"    type="capsule" fromto="0 0 -0.02 0 0 -0.38" size="0.042" material="carbon_dark" density="1300"/>
+          <geom name="r_shin_arm"  type="box" pos="0.036 0 -0.18" size="0.020 0.034 0.125" material="titanium" density="1000"/>
+          <geom name="r_piston"    type="capsule" fromto="-0.038 0 -0.04 -0.038 0 -0.36" size="0.012" material="accent_gold" density="800"/>
+          <body name="r_foot" pos="0 0 -0.415">
+            <joint name="r_ankle_pitch" type="hinge" axis="0 1 0" range="-38 38" damping="4.5"/>
+            <joint name="r_ankle_roll"  type="hinge" axis="1 0 0" range="-25 25" damping="4.5"/>
+            <geom name="r_ankle_ball" type="sphere" size="0.036" material="gunmetal" density="1500"/>
+            <geom name="r_sole"       type="box" pos="0.005 0 -0.030" size="0.140 0.075 0.025" material="carbon_dark" density="2800"/>
+            <geom name="r_toe_trim"   type="box" pos="0.135 0 -0.022" size="0.012 0.068 0.012" material="titanium" density="1000"/>
+            <site name="r_foot_sensor" pos="0.005 0 -0.055" size="0.045" rgba="0 1 1 0.4"/>
+          </body>
+        </body>
+      </body>
+
+      <!-- ==================== LEFT LEG ==================== -->
+      <body name="l_thigh" pos="0 0.105 -0.060">
+        <joint name="l_hip_roll"  type="hinge" axis="1 0 0" range="-28 28" damping="5.5"/>
+        <joint name="l_hip_pitch" type="hinge" axis="0 1 0" range="-85 55" damping="5.5"/>
+        <geom name="l_hip_ball"  type="sphere" size="0.054" material="gunmetal" density="1200"/>
+        <geom name="l_thigh_c"   type="capsule" fromto="0 0 -0.03 0 0 -0.38" size="0.050" material="carbon_dark" density="1100"/>
+        <geom name="l_thigh_arm" type="box" pos="0.042 0 -0.19" size="0.020 0.040 0.135" material="titanium" density="900"/>
+        <body name="l_shin" pos="0 0 -0.415">
+          <joint name="l_knee" type="hinge" axis="0 1 0" range="0 125" damping="5.5"/>
+          <geom name="l_knee_ball" type="sphere" size="0.048" material="gunmetal" density="1300"/>
+          <geom name="l_shin_c"    type="capsule" fromto="0 0 -0.02 0 0 -0.38" size="0.042" material="carbon_dark" density="1300"/>
+          <geom name="l_shin_arm"  type="box" pos="0.036 0 -0.18" size="0.020 0.034 0.125" material="titanium" density="1000"/>
+          <geom name="l_piston"    type="capsule" fromto="-0.038 0 -0.04 -0.038 0 -0.36" size="0.012" material="accent_gold" density="800"/>
+          <body name="l_foot" pos="0 0 -0.415">
+            <joint name="l_ankle_pitch" type="hinge" axis="0 1 0" range="-38 38" damping="4.5"/>
+            <joint name="l_ankle_roll"  type="hinge" axis="1 0 0" range="-25 25" damping="4.5"/>
+            <geom name="l_ankle_ball" type="sphere" size="0.036" material="gunmetal" density="1500"/>
+            <geom name="l_sole"       type="box" pos="0.005 0 -0.030" size="0.140 0.075 0.025" material="carbon_dark" density="2800"/>
+            <geom name="l_toe_trim"   type="box" pos="0.135 0 -0.022" size="0.012 0.068 0.012" material="titanium" density="1000"/>
+            <site name="l_foot_sensor" pos="0.005 0 -0.055" size="0.045" rgba="0 1 1 0.4"/>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <!-- PD POSITION SERVOS: Robot locks upright automatically at ctrl=0 -->
+  <actuator>
+    <position name="p_waist_yaw"   joint="waist_yaw"        kp="140" kv="14" ctrlrange="-0.5 0.5" forcerange="-80 80"/>
+    <position name="p_waist_pitch" joint="waist_pitch"      kp="180" kv="18" ctrlrange="-0.4 0.5" forcerange="-100 100"/>
+    <position name="p_neck_yaw"    joint="neck_yaw"         kp="40"  kv="4"  ctrlrange="-0.8 0.8" forcerange="-20 20"/>
+
+    <position name="p_r_sh_p"      joint="r_shoulder_pitch" kp="80"  kv="8"  ctrlrange="-1.5 1.0" forcerange="-50 50"/>
+    <position name="p_r_sh_r"      joint="r_shoulder_roll"  kp="80"  kv="8"  ctrlrange="-1.2 0.2" forcerange="-50 50"/>
+    <position name="p_r_elbow"     joint="r_elbow"          kp="60"  kv="6"  ctrlrange="-1.8 0.0" forcerange="-35 35"/>
+    <position name="p_l_sh_p"      joint="l_shoulder_pitch" kp="80"  kv="8"  ctrlrange="-1.5 1.0" forcerange="-50 50"/>
+    <position name="p_l_sh_r"      joint="l_shoulder_roll"  kp="80"  kv="8"  ctrlrange="-0.2 1.2" forcerange="-50 50"/>
+    <position name="p_l_elbow"     joint="l_elbow"          kp="60"  kv="6"  ctrlrange="-1.8 0.0" forcerange="-35 35"/>
+
+    <position name="p_r_hip_r"     joint="r_hip_roll"       kp="260" kv="24" ctrlrange="-0.45 0.45" forcerange="-150 150"/>
+    <position name="p_r_hip_p"     joint="r_hip_pitch"      kp="280" kv="26" ctrlrange="-1.2 0.8"   forcerange="-180 180"/>
+    <position name="p_r_knee"      joint="r_knee"           kp="280" kv="26" ctrlrange="0.0 1.8"    forcerange="-180 180"/>
+    <position name="p_r_ank_p"     joint="r_ankle_pitch"    kp="220" kv="22" ctrlrange="-0.6 0.6"   forcerange="-110 110"/>
+    <position name="p_r_ank_r"     joint="r_ankle_roll"     kp="200" kv="20" ctrlrange="-0.4 0.4"   forcerange="-90 90"/>
+
+    <position name="p_l_hip_r"     joint="l_hip_roll"       kp="260" kv="24" ctrlrange="-0.45 0.45" forcerange="-150 150"/>
+    <position name="p_l_hip_p"     joint="l_hip_pitch"      kp="280" kv="26" ctrlrange="-1.2 0.8"   forcerange="-180 180"/>
+    <position name="p_l_knee"      joint="l_knee"           kp="280" kv="26" ctrlrange="0.0 1.8"    forcerange="-180 180"/>
+    <position name="p_l_ank_p"     joint="l_ankle_pitch"    kp="220" kv="22" ctrlrange="-0.6 0.6"   forcerange="-110 110"/>
+    <position name="p_l_ank_r"     joint="l_ankle_roll"     kp="200" kv="20" ctrlrange="-0.4 0.4"   forcerange="-90 90"/>
+  </actuator>
+
+  <sensor>
+    <gyro          name="imu_gyro"  site="imu_site"/>
+    <accelerometer name="imu_accel" site="imu_site"/>
+    <touch         name="r_foot_touch" site="r_foot_sensor"/>
+    <touch         name="l_foot_touch" site="l_foot_sensor"/>
+
+    <rangefinder name="rf_0"  site="ray_0"/>
+    <rangefinder name="rf_l1" site="ray_l1"/>
+    <rangefinder name="rf_l2" site="ray_l2"/>
+    <rangefinder name="rf_l3" site="ray_l3"/>
+    <rangefinder name="rf_l4" site="ray_l4"/>
+    <rangefinder name="rf_r1" site="ray_r1"/>
+    <rangefinder name="rf_r2" site="ray_r2"/>
+    <rangefinder name="rf_r3" site="ray_r3"/>
+    <rangefinder name="rf_r4" site="ray_r4"/>
+  </sensor>
+</mujoco>

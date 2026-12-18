@@ -3,7 +3,7 @@ import numpy as np
 import mujoco
 import mujoco.viewer
 
-model = mujoco.MjModel.from_xml_path("assets/atlas_lite.xml")
+model = mujoco.MjModel.from_xml_path("assets/titan_x1.xml")
 data = mujoco.MjData(model)
 
 # Simple proportional hold so the robot stands upright while you inspect it
