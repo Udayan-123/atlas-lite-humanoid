@@ -1,0 +1,194 @@
+<mujoco model="atlas_lite_humanoid">
+  <compiler angle="degree" coordinate="local" inertiafromgeom="true"/>
+  <option timestep="0.004" iterations="50" solver="PGS" gravity="0 0 -9.81"/>
+
+  <visual>
+    <headlight diffuse="0.6 0.6 0.6" ambient="0.3 0.3 0.3" specular="0 0 0"/>
+    <rgba haze="0.15 0.25 0.35 1"/>
+    <global azimuth="130" elevation="-15"/>
+  </visual>
+
+  <asset>
+    <texture type="skybox" builtin="gradient" rgb1="0.25 0.45 0.65" rgb2="0.05 0.08 0.12" width="512" height="512"/>
+    <texture name="grid" type="2d" builtin="checker" rgb1="0.14 0.18 0.22" rgb2="0.20 0.26 0.32" width="512" height="512"/>
+    <material name="grid_mat" texture="grid" texrepeat="25 25" texuniform="true" reflectance="0.15"/>
+
+    <material name="armor_dark"  rgba="0.16 0.18 0.21 1" specular="0.6" shininess="0.5"/>
+    <material name="armor_light" rgba="0.82 0.85 0.88 1" specular="0.4" shininess="0.4"/>
+    <material name="accent_blue" rgba="0.10 0.55 0.95 1" specular="0.8" shininess="0.8"/>
+    <material name="visor_glow"  rgba="0.00 0.85 1.00 1" emission="0.4" specular="1.0"/>
+    <material name="joint_metal" rgba="0.35 0.37 0.40 1" specular="0.8" shininess="0.7"/>
+  </asset>
+
+  <default>
+    <joint armature="0.01" damping="1.0" limited="true"/>
+    <geom friction="1.0 0.1 0.1" density="1000" condim="3" margin="0.002"/>
+    <motor ctrllimited="true" ctrlrange="-1 1"/>
+  </default>
+
+  <worldbody>
+    <light pos="0 -3 5" dir="0 0.6 -1" diffuse="0.9 0.9 0.9" directional="true" castshadow="true"/>
+    <light pos="2 3 3" dir="-0.5 -0.6 -1" diffuse="0.35 0.4 0.5" directional="false"/>
+    <geom name="floor" type="plane" size="30 30 0.1" material="grid_mat"/>
+
+    <!-- Sample obstacle boxes for later LiDAR raycast experiments -->
+    <geom name="obs_1" type="box" pos="2.5 0.8 0.45" size="0.25 0.25 0.45" rgba="0.85 0.35 0.2 1"/>
+    <geom name="obs_2" type="box" pos="3.5 -0.9 0.6" size="0.3 0.3 0.6" rgba="0.85 0.55 0.15 1"/>
+
+    <!-- ==================== PELVIS (ROOT) ==================== -->
+    <body name="pelvis" pos="0 0 0.96">
+      <freejoint name="root"/>
+      <geom name="pelvis_core" type="box" size="0.09 0.14 0.06" material="armor_dark"/>
+      <geom name="pelvis_belt" type="box" pos="0 0 0.04" size="0.095 0.145 0.02" material="accent_blue"/>
+      <site name="imu_site" pos="0 0 0" size="0.015" rgba="1 0 0 1"/>
+
+      <!-- ==================== WAIST & TORSO ==================== -->
+      <body name="torso" pos="0 0 0.08">
+        <joint name="waist_yaw"   type="hinge" axis="0 0 1" range="-35 35" damping="2.0"/>
+        <joint name="waist_pitch" type="hinge" axis="0 1 0" range="-25 35" damping="2.0"/>
+        <geom name="spine"       type="cylinder" pos="0 0 0.07" size="0.055 0.07" material="joint_metal"/>
+        <geom name="chest_main"  type="box" pos="0.01 0 0.26" size="0.11 0.16 0.14" material="armor_light"/>
+        <geom name="chest_plate" type="box" pos="0.115 0 0.28" size="0.015 0.11 0.08" material="armor_dark"/>
+        <geom name="backpack"    type="box" pos="-0.11 0 0.27" size="0.04 0.11 0.12" material="armor_dark"/>
+        <geom name="core_light"  type="cylinder" pos="0.13 0 0.28" quat="0.707 0 0.707 0" size="0.032 0.008" material="visor_glow"/>
+
+        <!-- LiDAR / Raycaster Sites (9 forward rays across -60° to +60°) -->
+        <site name="ray_0"  pos="0.14 0 0.22" euler="0 -90 0"   size="0.01" rgba="0 1 1 0.8"/>
+        <site name="ray_l1" pos="0.14 0 0.22" euler="0 -90 15"  size="0.01" rgba="0 1 1 0.5"/>
+        <site name="ray_l2" pos="0.14 0 0.22" euler="0 -90 30"  size="0.01" rgba="0 1 1 0.5"/>
+        <site name="ray_l3" pos="0.14 0 0.22" euler="0 -90 45"  size="0.01" rgba="0 1 1 0.5"/>
+        <site name="ray_l4" pos="0.14 0 0.22" euler="0 -90 60"  size="0.01" rgba="0 1 1 0.5"/>
+        <site name="ray_r1" pos="0.14 0 0.22" euler="0 -90 -15" size="0.01" rgba="0 1 1 0.5"/>
+        <site name="ray_r2" pos="0.14 0 0.22" euler="0 -90 -30" size="0.01" rgba="0 1 1 0.5"/>
+        <site name="ray_r3" pos="0.14 0 0.22" euler="0 -90 -45" size="0.01" rgba="0 1 1 0.5"/>
+        <site name="ray_r4" pos="0.14 0 0.22" euler="0 -90 -60" size="0.01" rgba="0 1 1 0.5"/>
+
+        <!-- HEAD -->
+        <body name="head" pos="0 0 0.43">
+          <joint name="neck_yaw" type="hinge" axis="0 0 1" range="-50 50" damping="0.5"/>
+          <geom name="neck"       type="cylinder" pos="0 0 0.02" size="0.035 0.03" material="joint_metal"/>
+          <geom name="head_shell" type="box" pos="0.01 0 0.11" size="0.085 0.075 0.075" material="armor_light"/>
+          <geom name="head_visor" type="box" pos="0.092 0 0.115" size="0.012 0.068 0.032" material="visor_glow"/>
+          <geom name="head_crest" type="box" pos="0.0 0 0.19" size="0.06 0.02 0.015" material="accent_blue"/>
+        </body>
+
+        <!-- RIGHT ARM -->
+        <body name="r_upper_arm" pos="0 -0.21 0.35">
+          <joint name="r_shoulder_pitch" type="hinge" axis="0 1 0" range="-120 60"/>
+          <joint name="r_shoulder_roll"  type="hinge" axis="1 0 0" range="-90 20"/>
+          <geom name="r_sh_joint" type="sphere" size="0.045" material="joint_metal"/>
+          <geom name="r_bicep"    type="capsule" fromto="0 0 -0.02 0 0 -0.27" size="0.036" material="armor_light"/>
+          <body name="r_forearm" pos="0 0 -0.29">
+            <joint name="r_elbow" type="hinge" axis="0 1 0" range="-125 0"/>
+            <geom name="r_el_joint" type="sphere" size="0.034" material="joint_metal"/>
+            <geom name="r_arm_low"  type="capsule" fromto="0 0 -0.02 0 0 -0.25" size="0.03" material="armor_dark"/>
+            <geom name="r_hand"     type="box" pos="0 0 -0.28" size="0.032 0.025 0.04" material="accent_blue"/>
+          </body>
+        </body>
+
+        <!-- LEFT ARM -->
+        <body name="l_upper_arm" pos="0 0.21 0.35">
+          <joint name="l_shoulder_pitch" type="hinge" axis="0 1 0" range="-120 60"/>
+          <joint name="l_shoulder_roll"  type="hinge" axis="1 0 0" range="-20 90"/>
+          <geom name="l_sh_joint" type="sphere" size="0.045" material="joint_metal"/>
+          <geom name="l_bicep"    type="capsule" fromto="0 0 -0.02 0 0 -0.27" size="0.036" material="armor_light"/>
+          <body name="l_forearm" pos="0 0 -0.29">
+            <joint name="l_elbow" type="hinge" axis="0 1 0" range="-125 0"/>
+            <geom name="l_el_joint" type="sphere" size="0.034" material="joint_metal"/>
+            <geom name="l_arm_low"  type="capsule" fromto="0 0 -0.02 0 0 -0.25" size="0.03" material="armor_dark"/>
+            <geom name="l_hand"     type="box" pos="0 0 -0.28" size="0.032 0.025 0.04" material="accent_blue"/>
+          </body>
+        </body>
+      </body>
+
+      <!-- ==================== RIGHT LEG ==================== -->
+      <body name="r_thigh" pos="0 -0.105 -0.06">
+        <joint name="r_hip_roll"  type="hinge" axis="1 0 0" range="-30 30" damping="1.5"/>
+        <joint name="r_hip_pitch" type="hinge" axis="0 1 0" range="-90 60" damping="1.5"/>
+        <geom name="r_hip_j"    type="sphere" size="0.055" material="joint_metal"/>
+        <geom name="r_thigh_g"  type="capsule" fromto="0 0 -0.03 0 0 -0.39" size="0.052" material="armor_light"/>
+        <geom name="r_thigh_ac" type="box" pos="0.035 0 -0.20" size="0.022 0.035 0.12" material="armor_dark"/>
+        <body name="r_shin" pos="0 0 -0.42">
+          <joint name="r_knee" type="hinge" axis="0 1 0" range="0 130" damping="1.5"/>
+          <geom name="r_knee_j" type="sphere" size="0.048" material="joint_metal"/>
+          <geom name="r_shin_g" type="capsule" fromto="0 0 -0.02 0 0 -0.39" size="0.042" material="armor_dark"/>
+          <geom name="r_guard"  type="box" pos="0.03 0 -0.18" size="0.02 0.03 0.11" material="accent_blue"/>
+          <body name="r_foot" pos="0 0 -0.42">
+            <joint name="r_ankle_pitch" type="hinge" axis="0 1 0" range="-40 40" damping="1.0"/>
+            <joint name="r_ankle_roll"  type="hinge" axis="1 0 0" range="-25 25" damping="1.0"/>
+            <geom name="r_ankle_j" type="sphere" size="0.034" material="joint_metal"/>
+            <geom name="r_sole"    type="box" pos="0.05 0 -0.03" size="0.11 0.055 0.025" material="armor_dark"/>
+            <site name="r_foot_sensor" pos="0.05 0 -0.055" size="0.04" rgba="1 0.5 0 0.4"/>
+          </body>
+        </body>
+      </body>
+
+      <!-- ==================== LEFT LEG ==================== -->
+      <body name="l_thigh" pos="0 0.105 -0.06">
+        <joint name="l_hip_roll"  type="hinge" axis="1 0 0" range="-30 30" damping="1.5"/>
+        <joint name="l_hip_pitch" type="hinge" axis="0 1 0" range="-90 60" damping="1.5"/>
+        <geom name="l_hip_j"    type="sphere" size="0.055" material="joint_metal"/>
+        <geom name="l_thigh_g"  type="capsule" fromto="0 0 -0.03 0 0 -0.39" size="0.052" material="armor_light"/>
+        <geom name="l_thigh_ac" type="box" pos="0.035 0 -0.20" size="0.022 0.035 0.12" material="armor_dark"/>
+        <body name="l_shin" pos="0 0 -0.42">
+          <joint name="l_knee" type="hinge" axis="0 1 0" range="0 130" damping="1.5"/>
+          <geom name="l_knee_j" type="sphere" size="0.048" material="joint_metal"/>
+          <geom name="l_shin_g" type="capsule" fromto="0 0 -0.02 0 0 -0.39" size="0.042" material="armor_dark"/>
+          <geom name="l_guard"  type="box" pos="0.03 0 -0.18" size="0.02 0.03 0.11" material="accent_blue"/>
+          <body name="l_foot" pos="0 0 -0.42">
+            <joint name="l_ankle_pitch" type="hinge" axis="0 1 0" range="-40 40" damping="1.0"/>
+            <joint name="l_ankle_roll"  type="hinge" axis="1 0 0" range="-25 25" damping="1.0"/>
+            <geom name="l_ankle_j" type="sphere" size="0.034" material="joint_metal"/>
+            <geom name="l_sole"    type="box" pos="0.05 0 -0.03" size="0.11 0.055 0.025" material="armor_dark"/>
+            <site name="l_foot_sensor" pos="0.05 0 -0.055" size="0.04" rgba="1 0.5 0 0.4"/>
+          </body>
+        </body>
+      </body>
+    </body>
+  </worldbody>
+
+  <actuator>
+    <!-- Torso & Neck -->
+    <motor name="m_waist_yaw"   joint="waist_yaw"        gear="50"/>
+    <motor name="m_waist_pitch" joint="waist_pitch"      gear="60"/>
+    <motor name="m_neck_yaw"    joint="neck_yaw"         gear="15"/>
+    <!-- Arms -->
+    <motor name="m_r_sh_p"      joint="r_shoulder_pitch" gear="35"/>
+    <motor name="m_r_sh_r"      joint="r_shoulder_roll"  gear="35"/>
+    <motor name="m_r_elbow"     joint="r_elbow"          gear="25"/>
+    <motor name="m_l_sh_p"      joint="l_shoulder_pitch" gear="35"/>
+    <motor name="m_l_sh_r"      joint="l_shoulder_roll"  gear="35"/>
+    <motor name="m_l_elbow"     joint="l_elbow"          gear="25"/>
+    <!-- Right Leg -->
+    <motor name="m_r_hip_r"     joint="r_hip_roll"       gear="90"/>
+    <motor name="m_r_hip_p"     joint="r_hip_pitch"      gear="110"/>
+    <motor name="m_r_knee"      joint="r_knee"           gear="110"/>
+    <motor name="m_r_ank_p"     joint="r_ankle_pitch"    gear="50"/>
+    <motor name="m_r_ank_r"     joint="r_ankle_roll"     gear="40"/>
+    <!-- Left Leg -->
+    <motor name="m_l_hip_r"     joint="l_hip_roll"       gear="90"/>
+    <motor name="m_l_hip_p"     joint="l_hip_pitch"      gear="110"/>
+    <motor name="m_l_knee"      joint="l_knee"           gear="110"/>
+    <motor name="m_l_ank_p"     joint="l_ankle_pitch"    gear="50"/>
+    <motor name="m_l_ank_r"     joint="l_ankle_roll"     gear="40"/>
+  </actuator>
+
+  <sensor>
+    <!-- Proprioceptive IMU -->
+    <gyro          name="imu_gyro"  site="imu_site"/>
+    <accelerometer name="imu_accel" site="imu_site"/>
+    <touch         name="r_foot_touch" site="r_foot_sensor"/>
+    <touch         name="l_foot_touch" site="l_foot_sensor"/>
+
+    <!-- 9-Ray Forward LiDAR Array -->
+    <rangefinder name="rf_0"  site="ray_0"/>
+    <rangefinder name="rf_l1" site="ray_l1"/>
+    <rangefinder name="rf_l2" site="ray_l2"/>
+    <rangefinder name="rf_l3" site="ray_l3"/>
+    <rangefinder name="rf_l4" site="ray_l4"/>
+    <rangefinder name="rf_r1" site="ray_r1"/>
+    <rangefinder name="rf_r2" site="ray_r2"/>
+    <rangefinder name="rf_r3" site="ray_r3"/>
+    <rangefinder name="rf_r4" site="ray_r4"/>
+  </sensor>
+</mujoco>
