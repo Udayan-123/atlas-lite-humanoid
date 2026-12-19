@@ -2,6 +2,8 @@
 
 Working repo for training a bipedal humanoid (`TitanX1Env`) from scratch in MuJoCo using custom PPO. Goal is emergent human-like locomotion and obstacle avoidance without hardcoding joint trajectories.
 
+- **Pretrained Checkpoints (Hugging Face):** [Itereonox/titan-x1-ppo](https://huggingface.co/Itereonox/titan-x1-ppo) (`iter_0200`, `best_policy` at Iter `16,894`, and `iter_20000`)
+
 
 ## Demo — Overnight Run (v0.3)
 
@@ -91,6 +93,9 @@ python eval.py weights/policy_iter_20000.pt
 
 # Generate a 2x3 multi-view comparison MP4 (saved to videos/comparison_sheet.mp4)
 python record_eval.py weights/policy_iter_20000.pt weights/best_policy.pt
+
+*(Note: `weights/` is gitignored here, so either run `train.py` to generate your own checkpoints or grab the trained ones directly from [Itereonox/titan-x1-ppo on Hugging Face](https://huggingface.co/Itereonox/titan-x1-ppo).)*
+
 
 
 
