@@ -2,6 +2,14 @@
 
 Working repo for training a bipedal humanoid (`TitanX1Env`) from scratch in MuJoCo using custom PPO. Goal is emergent human-like locomotion and obstacle avoidance without hardcoding joint trajectories.
 
+
+## Demo — Overnight Run (v0.3)
+
+
+
+https://github.com/user-attachments/assets/0475ca29-2d80-49c9-91ee-8a1978b62400
+
+
 ---
 
 ## Current Architecture (v0.3)
@@ -61,18 +69,20 @@ Kept the environment modular so capabilities can be plugged in or ablated withou
 
 ---
 
-## Run Commands
+## Running & Evaluating
+
+Clone the repo and install dependencies (`torch`, `mujoco`, `numpy`, plus `imageio`, `imageio-ffmpeg`, and `pillow` if you want to render comparison videos):
 
 ```bash
-# Train from scratch (Ctrl+C saves weights/policy_interrupted.pt)
+# Train from scratch (Ctrl+C saves weights/policy_interrupted.pt cleanly)
 python train.py
 
-# Eval best policy or any specific checkpoint
+# Watch a trained checkpoint interactively in the MuJoCo viewer
 python eval.py
 python eval.py weights/policy_iter_20000.pt
 
-
-python eval.py weights/policy\_iter\_20000.pt
+# Generate a 2x3 multi-view comparison MP4 (saved to videos/comparison_sheet.mp4)
+python record_eval.py weights/policy_iter_20000.pt weights/best_policy.pt
 
 
 
