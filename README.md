@@ -58,7 +58,7 @@ Kept the environment modular so capabilities can be plugged in or ablated withou
 
 ### Visual Eval Notes (`eval.py`)
 - **`policy_iter_20000.pt` (AvgReturn 6,720):** Very composed, upright torso, natural arm swing, clean alternating stride. Chest LiDAR rays visibly sweep floor ahead.
-- **`best_policy.pt` (Iter 6770 / Return 7,970.98 logged on load; peak run hit 8,184.22):** Smoothly approaches gray obstacle boxes, holds center of mass upright, and navigates around them without tipping. Much cleaner recovery than the Iter 200 strafe attempts.
+- **`best_policy.pt` (Iter 16894 / Return 8,184.22 logged on load):** Smoothly approaches gray obstacle boxes, holds center of mass upright, and navigates around them without tipping. Much cleaner recovery than the Iter 200 strafe attempts.
 
 ---
 
