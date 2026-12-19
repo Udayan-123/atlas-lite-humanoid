@@ -24,6 +24,14 @@ Kept the environment modular so capabilities can be plugged in or ablated withou
 
 *(Checkpoints live in `weights/` and are gitignored. Each `.pt` is ~228 KB.)*
 
+### Legacy / Unused Files (Safe to Ignore)
+Kept for reference from earlier versions—none of these are imported or used by the current `v0.3` pipeline:
+- `src/env.py` — Old monolithic environment (replaced by `src/stand_env.py` + modules).
+- `src/policy.py` — Old `256`-unit `ActorCritic` class (current `train.py` defines its own `128→128` `ActorCritic`).
+- `view_atlas.py` — Standalone PD-hold viewer for inspecting `titan_x1.xml` and printing raw chest LiDAR rays.
+- `assets/atlas_lite.xml` — Earlier humanoid MJCF (replaced by `assets/titan_x1.xml`).
+
+
 ---
 
 ## Changelog
