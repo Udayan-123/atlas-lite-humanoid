@@ -9,7 +9,7 @@ from train import ActorCritic
 
 
 def main():
-    ckpt_path = sys.argv[1] if len(sys.argv) > 1 else "weights/policy.pt"
+    ckpt_path = sys.argv[1] if len(sys.argv) > 1 else "weights/best_policy.pt"
     env = TitanX1Env(xml_path="assets/titan_x1.xml")
     policy = ActorCritic(env.obs_dim, env.act_dim)
 
@@ -18,7 +18,11 @@ def main():
     mean, var = ckpt["mean"], ckpt["var"]
     policy.eval()
 
-    print(f"Loaded {ckpt_path}")
+    it = ckpt.get("iter", "?")
+    ret = ckpt.get("return", None)
+    ret_str = f"{ret:.2f}" if isinstance(ret, (int, float)) else "?"
+    print(f"Loaded {ckpt_path} | Iter: {it} | Return: {ret_str}")
+
     obs = env.reset()
 
     with mujoco.viewer.launch_passive(env.model, env.data) as viewer:

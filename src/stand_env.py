@@ -7,9 +7,10 @@ class TitanX1Env:
         self,
         xml_path="assets/titan_x1.xml",
         frame_skip=5,
-        max_steps=1000,
-        action_scale=0.30,
+        max_steps=1200,
+        action_scale=0.32,
         use_walk_module=True,
+        use_avoidance_module=True,
     ):
         self.model = mujoco.MjModel.from_xml_path(xml_path)
         self.data = mujoco.MjData(self.model)
@@ -38,15 +39,25 @@ class TitanX1Env:
         self.ctrl_high = self.model.actuator_ctrlrange[:, 1].copy()
         self.prev_action = np.zeros(self.model.nu, dtype=np.float64)
 
-        # ---- MODULAR PLUG-IN LOADER ----
+        # ---- PLUG-IN 1: WALK MODULE ----
         self.walk_module = None
         if use_walk_module:
             try:
                 from src.walk_module import WalkModule
                 self.walk_module = WalkModule(self.act_idx, self.dt)
-                print("[TitanX1Env] WalkModule ATTACHED -> Mode: Human-Like Walking")
+                print("[TitanX1Env] WalkModule ATTACHED")
             except ImportError:
-                print("[TitanX1Env] No WalkModule found -> Mode: Standalone Standing & Balance")
+                print("[TitanX1Env] WalkModule not found -> Standing base")
+
+        # ---- PLUG-IN 2: AVOIDANCE & STRAFE MODULE ----
+        self.avoidance_module = None
+        if use_avoidance_module:
+            try:
+                from src.avoidance_module import AvoidanceModule
+                self.avoidance_module = AvoidanceModule(self.model, self.data, self.act_idx)
+                print("[TitanX1Env] AvoidanceModule ATTACHED (LiDAR + Strafe)")
+            except ImportError:
+                print("[TitanX1Env] AvoidanceModule not found -> No LiDAR/Strafe")
 
         self.obs_dim = len(self._get_obs())
         self.act_dim = self.model.nu
@@ -56,16 +67,12 @@ class TitanX1Env:
         return self.model.sensor_adr[sid]
 
     def _get_com_and_support(self):
-        """Advanced physics: Whole-body Center of Mass vs. Feet Support Polygon."""
-        # Exact whole-body CoM from MuJoCo subtree_com (pelvis is root body)
         com = self.data.subtree_com[self.pelvis_id].copy()
         r_foot_pos = self.data.xpos[self.r_foot_id].copy()
         l_foot_pos = self.data.xpos[self.l_foot_id].copy()
-
         r_contact = self.data.sensordata[self.r_touch_adr] > 1.0
         l_contact = self.data.sensordata[self.l_touch_adr] > 1.0
 
-        # Active support center shifts dynamically to whichever foot is planted
         if r_contact and l_contact:
             support_center = 0.5 * (r_foot_pos + l_foot_pos)
         elif r_contact:
@@ -75,18 +82,14 @@ class TitanX1Env:
         else:
             support_center = 0.5 * (r_foot_pos + l_foot_pos)
 
-        # Horizontal CoM offset relative to the active support polygon (meters)
-        com_err_xy = com[:2] - support_center[:2]
-        return com, support_center, com_err_xy, r_contact, l_contact
+        return com, support_center, com[:2] - support_center[:2], r_contact, l_contact
 
     def _get_capture_point_err(self, com, support_center):
-        """Linear Inverted Pendulum (LIPM) Capture Point: where CoM must be to stop safely."""
         omega = np.sqrt(9.81 / max(com[2], 0.3))
-        com_vel_xy = self.data.qvel[:2]
-        capture_pt = com[:2] + com_vel_xy / omega
+        capture_pt = com[:2] + self.data.qvel[:2] / omega
         return capture_pt - support_center[:2]
 
-    def reset(self, noise_scale=0.004):
+    def reset(self, noise_scale=0.005):
         mujoco.mj_resetData(self.model, self.data)
         self.data.qpos[:] = self.init_qpos + np.random.uniform(-noise_scale, noise_scale, size=self.model.nq)
         quat = self.data.qpos[3:7]
@@ -97,6 +100,8 @@ class TitanX1Env:
 
         if self.walk_module is not None:
             self.walk_module.reset()
+        if self.avoidance_module is not None:
+            self.avoidance_module.reset()
 
         mujoco.mj_forward(self.model, self.data)
         return self._get_obs()
@@ -111,16 +116,16 @@ class TitanX1Env:
         accel = self.data.sensordata[self.accel_adr : self.accel_adr + 3]
         r_touch = np.array([min(self.data.sensordata[self.r_touch_adr], 200.0) / 100.0])
         l_touch = np.array([min(self.data.sensordata[self.l_touch_adr], 200.0) / 100.0])
-
         _, _, com_err_xy, _, _ = self._get_com_and_support()
 
         parts = [
             z_pos, quat, joint_pos, root_vel, joint_vel,
             gyro, accel, r_touch, l_touch, com_err_xy, self.prev_action
         ]
-        # Plug in walking module's phase clock only if attached
         if self.walk_module is not None:
             parts.append(self.walk_module.get_obs())
+        if self.avoidance_module is not None:
+            parts.append(self.avoidance_module.get_obs())
 
         return np.clip(np.concatenate(parts), -10.0, 10.0).astype(np.float32)
 
@@ -129,13 +134,14 @@ class TitanX1Env:
 
     def step(self, action):
         raw_action = np.clip(action, -1.0, 1.0).astype(np.float64)
-        smooth_action = 0.7 * raw_action + 0.3 * self.prev_action
+        smooth_action = 0.72 * raw_action + 0.28 * self.prev_action
 
-        # Base PD target is 0 (upright neutral) unless WalkModule is attached
+        # Compose reference pose from attached modules
+        ref_ctrl = np.zeros(self.model.nu, dtype=np.float64)
         if self.walk_module is not None:
-            ref_ctrl = self.walk_module.get_reference_ctrl(self.model.nu)
-        else:
-            ref_ctrl = np.zeros(self.model.nu, dtype=np.float64)
+            ref_ctrl += self.walk_module.get_reference_ctrl(self.model.nu)
+        if self.avoidance_module is not None:
+            ref_ctrl += self.avoidance_module.get_strafe_offset(self.model.nu)
 
         target_ctrl = np.clip(ref_ctrl + smooth_action * self.action_scale, self.ctrl_low, self.ctrl_high)
         self.data.ctrl[:] = target_ctrl
@@ -146,7 +152,6 @@ class TitanX1Env:
         if self.walk_module is not None:
             self.walk_module.step()
 
-        # ---- CORE PHYSICS & BALANCE METRICS ----
         com, support_center, com_err_xy, r_contact, l_contact = self._get_com_and_support()
         cp_err_xy = self._get_capture_point_err(com, support_center)
         height = float(self.data.qpos[2])
@@ -154,14 +159,12 @@ class TitanX1Env:
         vx, vy = float(self.data.qvel[0]), float(self.data.qvel[1])
         ang_vel = self.data.qvel[3:6]
 
-        # ---- BASE STANDING & BALANCE REWARD (Always Active) ----
+        # ---- CORE STANDING & BALANCE REWARD ----
         alive_bonus = 1.0
         upright_reward = 2.0 * np.exp(-8.0 * (1.0 - max(0.0, upright)))
         height_reward = 1.2 * np.exp(-25.0 * ((height - self.target_height) ** 2))
-        # Reward keeping CoM & LIPM Capture Point over the support polygon
         com_reward = 1.0 * np.exp(-18.0 * float(np.sum(np.square(com_err_xy))))
         cp_reward = 0.8 * np.exp(-12.0 * float(np.sum(np.square(cp_err_xy))))
-
         wobble_penalty = 0.03 * min(float(np.sum(np.square(ang_vel))), 4.0)
         smooth_penalty = 0.04 * float(np.sum(np.square(raw_action - self.prev_action)))
 
@@ -175,7 +178,6 @@ class TitanX1Env:
             - smooth_penalty
         )
 
-        # ---- OPTIONAL WALKING REWARD (Added only if WalkModule is attached) ----
         if self.walk_module is not None:
             reward += self.walk_module.compute_reward(
                 ctrl=self.data.ctrl,
@@ -187,13 +189,15 @@ class TitanX1Env:
                 l_contact=l_contact,
             )
         else:
-            # In pure standing mode, penalize horizontal drift
             reward -= 0.15 * min(vx ** 2 + vy ** 2, 1.0)
+
+        if self.avoidance_module is not None:
+            reward += self.avoidance_module.compute_reward(vx=vx, vy=vy, upright=upright)
 
         self.prev_action = smooth_action.copy()
         self.step_count += 1
         fell = height < 0.72 or upright < 0.68
         done = fell or (self.step_count >= self.max_steps)
 
-        info = {"height": height, "upright": upright, "vx": vx, "fell": fell}
-        return self._get_obs(), float(reward), done, info
+        return self._get_obs(), float(reward), done, {"height": height, "upright": upright, "vx": vx, "vy": vy, "fell": fell}
+
